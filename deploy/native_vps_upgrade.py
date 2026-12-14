@@ -284,15 +284,12 @@ def extract_release(archive, destination):
 def validate_release_plugins(root, release):
     directory = root / "plugins/official"
     expected = release["plugin_manifest_sha"]
-    if expected is None:
-        require(
-            not directory.exists(),
-            "Release has official plugins without a checksummed manifest",
-        )
+    if expected is None and not directory.exists():
         return
     path = directory / PLUGIN_MANIFEST
     require(path.is_file(), "Release archive is missing the official plugin manifest")
-    require(sha(path) == expected, "Official plugin manifest checksum mismatch")
+    if expected is not None:
+        require(sha(path) == expected, "Official plugin manifest checksum mismatch")
     try:
         manifest = json.loads(path.read_bytes())
     except (ValueError, UnicodeDecodeError) as error:
@@ -306,6 +303,12 @@ def validate_release_plugins(root, release):
         and manifest.get("gateway_git_sha") == release["commit"],
         "Official plugin manifest does not belong to the selected release",
     )
+    if expected is None:
+        # 整包摘要覆盖内嵌清单，缺少独立摘要时只接受未捆绑插件的发行包
+        require(
+            manifest.get("plugins") == [] and list(directory.iterdir()) == [path],
+            "Release has official plugins without a checksummed manifest",
+        )
 
 
 def migration_contract(repository, commit):

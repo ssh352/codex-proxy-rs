@@ -278,7 +278,18 @@ class PluginReleaseTests(unittest.TestCase):
                     else:
                         upgrade.validate_release_plugins(root, target)
 
-    def test_missing_corrupt_or_unchecksummed_manifest_is_rejected(self):
+            target = release | {"plugin_manifest_sha": None}
+            path.write_text(json.dumps(manifest))
+            upgrade.validate_release_plugins(root, target)
+            (path.parent / "example.tar.gz").touch()
+            with self.assertRaisesRegex(upgrade.UpgradeError, "without a checksummed"):
+                upgrade.validate_release_plugins(root, target)
+            (path.parent / "example.tar.gz").unlink()
+            path.write_text(json.dumps(manifest | {"plugins": [{}]}))
+            with self.assertRaisesRegex(upgrade.UpgradeError, "without a checksummed"):
+                upgrade.validate_release_plugins(root, target)
+
+    def test_missing_or_corrupt_manifest_is_rejected(self):
         release = {
             "tag": "v3.18.3",
             "commit": "a" * 40,
@@ -297,7 +308,7 @@ class PluginReleaseTests(unittest.TestCase):
                 upgrade.validate_release_plugins(
                     root, release | {"plugin_manifest_sha": upgrade.sha(path)}
                 )
-            with self.assertRaisesRegex(upgrade.UpgradeError, "without a checksummed"):
+            with self.assertRaisesRegex(upgrade.UpgradeError, "Invalid official"):
                 upgrade.validate_release_plugins(
                     root, release | {"plugin_manifest_sha": None}
                 )
